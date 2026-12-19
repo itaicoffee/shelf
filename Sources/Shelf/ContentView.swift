@@ -126,7 +126,7 @@ struct KindleCard: View {
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                if connected && !kindle.syncing {
+                if let d = kindle.device, !d.isMTP, !kindle.syncing {
                     Button { kindle.eject() } label: { Image(systemName: "eject.fill") }
                         .buttonStyle(.borderless).foregroundStyle(.secondary).help("Eject Kindle (⌘E)")
                 }

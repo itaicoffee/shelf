@@ -5,7 +5,7 @@ A tiny, calibre-style e-book manager for macOS. Native Swift/SwiftUI with no dep
 - **Library in `~/Documents/books`**, organized as `Author/Title.ext`. Metadata and covers live in `.shelf/`.
 - **Drop to add.** Drop EPUB, PDF, MOBI, AZW3, AZW or TXT files onto the window or the Dock icon, use ⌘O, or put them in the folder with Finder. Duplicates are skipped.
 - **Metadata like calibre.** Edit title, authors, series, tags and description in the inspector, or use *Find Metadata & Cover Online* (Open Library, plus Google Books when its quota allows). Edits are **written into the file** (EPUB OPF, PDF info, MOBI/AZW3 EXTH), and the file is renamed to match.
-- **Kindle sync.** Plug in a Kindle and Shelf syncs it automatically:
+- **Kindle sync.** Plug in a Kindle (USB-drive models *and* the 2024+ MTP models like the new Paperwhite) and Shelf syncs it automatically:
   - books you add go to the Kindle (`documents/Shelf/`); EPUBs are converted to MOBI by a built-in converter
   - DRM-free books that are only on the Kindle are copied back to the Mac
   - metadata edits re-send the book
@@ -38,23 +38,23 @@ Needs macOS 14+ and Xcode/Swift 6.
 
 ## How sync stays safe
 
-- The Kindle keeps a manifest at `/.shelf/manifest.json` that maps each library book to its file on the device.
+- The Kindle keeps a manifest at `/.shelf/manifest.json` (`documents/.shelf/manifest.json` on MTP models) that maps each library book to its file on the device.
 - Shelf only deletes a file from the Kindle when that book is **explicitly deleted** in Shelf (a tombstone) or switched off with *Keep on Kindle*. Losing the library database never wipes the device.
 - If a book you sent disappears from the Kindle, Shelf treats that as "you removed it there" and doesn't send it again.
 
 ## Limits
 
 - **KFX and DRM-protected books** (Amazon purchases, most Send-to-Kindle copies) are never copied to the Mac. Shelf only recognizes them so it doesn't send duplicates.
-- Kindles that connect over **MTP** (some 2024+ models) don't mount as a drive and aren't detected. USB mass-storage Kindles work.
+- Newer Kindles connect over **MTP** instead of appearing as a drive; Shelf talks MTP itself (IOUSBHost, no drivers). These models hide `system/`, so custom cover thumbnails are skipped — the Kindle shows the cover embedded in the book. They're safe to unplug whenever Shelf isn't syncing.
 - The EPUB→MOBI converter keeps text, headings, bold/italic (including from CSS classes), alignment, images, links, the table of contents and the cover. Fancy CSS layouts are flattened.
 - If you edit metadata for a book that originally came *from* the Kindle, the library copy is updated but the Kindle's own file isn't replaced.
 
 ## Layout
 
 ```
-Sources/ShelfCore   formats + sync engine (Zip, EPUB, MOBI reader/rewriter, MOBIWriter, PDF, KindleSync, MetadataFetcher)
+Sources/ShelfCore   formats + sync engine (Zip, EPUB, MOBI reader/rewriter, MOBIWriter, PDF, KindleSync, MTP, DeviceStorage, MetadataFetcher)
 Sources/Shelf       SwiftUI app (LibraryStore, KindleController, views)
-Sources/shelfctl    dev CLI: inspect | convert | scan | fetch | retitle | sync
+Sources/shelfctl    dev CLI: inspect | convert | scan | fetch | retitle | sync | mtp-ls | mtp-selftest
 ```
 
 Dev env vars: `SHELF_LIBRARY=<dir>` uses another library, `SHELF_KINDLE_PATH=<dir>` treats a folder as a Kindle, and `SHELF_NO_KINDLE=1` turns off device detection.

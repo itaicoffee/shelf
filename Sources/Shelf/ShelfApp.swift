@@ -46,7 +46,7 @@ struct ShelfApp: App {
                     .disabled(kindle.device == nil || kindle.syncing)
                 Button("Eject") { kindle.eject() }
                     .keyboardShortcut("e")
-                    .disabled(kindle.device == nil || kindle.syncing)
+                    .disabled(kindle.device == nil || kindle.device?.isMTP == true || kindle.syncing)
             }
         }
 
@@ -72,7 +72,7 @@ struct MenuBarContent: View {
         Text(kindle.device == nil ? "Kindle not connected" : "Kindle: \(kindle.statusLine)")
         Divider()
         Button("Sync Kindle Now") { kindle.sync() }.disabled(kindle.device == nil || kindle.syncing)
-        Button("Eject Kindle") { kindle.eject() }.disabled(kindle.device == nil || kindle.syncing)
+        Button("Eject Kindle") { kindle.eject() }.disabled(kindle.device == nil || kindle.device?.isMTP == true || kindle.syncing)
         Divider()
         Button("Open Shelf") {
             openWindow(id: "main")

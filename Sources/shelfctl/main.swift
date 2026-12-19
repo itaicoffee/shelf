@@ -58,6 +58,45 @@ case "retitle":
     m.title = args[2]; m.authors = ["Test Author"]
     try MetadataIO.write(m, cover: nil, to: u, format: f)
     show(try MetadataIO.read(u, format: f).meta)
+case "mtp-ls":
+    let services = MTPDevice.interfaceServices()
+    print("MTP interfaces:", services.count, services.map { MTPDevice.productName($0) ?? "?" })
+    guard let svc = services.first else { break }
+    let dev = try MTPDevice(service: svc)
+    print("device:", dev.info.manufacturer, dev.info.model, dev.info.version, "partial:", dev.info.operations.contains(0x101B))
+    for sid in try dev.storageIDs() {
+        let si = try dev.storageInfo(sid)
+        print(String(format: "storage 0x%08x", sid), si.label, ByteCountFormatter.string(fromByteCount: Int64(si.free), countStyle: .file), "free of", ByteCountFormatter.string(fromByteCount: Int64(si.capacity), countStyle: .file))
+        var parent: UInt32 = 0xFFFF_FFFF
+        let path = args.count > 1 ? args[1].split(separator: "/").map(String.init) : []
+        for comp in path {
+            guard let o = try dev.children(storage: sid, parent: parent).first(where: { $0.name == comp }) else { print("no \(comp)"); break }
+            parent = o.handle
+        }
+        for o in try dev.children(storage: sid, parent: parent) { print(o.isFolder ? "  📁" : "  📄", o.name, o.isFolder ? "" : "\(o.size)") }
+    }
+case "mtp-selftest":
+    // Writes, reads back and deletes test files on the first MTP Kindle.
+    guard let svc = MTPDevice.interfaceServices().first else { print("no MTP device"); break }
+    let st = try MTPStorage(device: MTPDevice(service: svc))
+    let small = Data("hello shelf \(Date())".utf8)
+    try st.write(small, to: "documents/.shelf/selftest.txt")
+    print("small roundtrip:", st.read("documents/.shelf/selftest.txt") == small)
+    st.delete("documents/.shelf/selftest.txt")
+    print("deleted:", !st.exists("documents/.shelf/selftest.txt"))
+    if args.count > 1 {
+        let local = url(args[1]), name = "documents/Shelf/__shelf_selftest.\(local.pathExtension)"
+        let t = Date()
+        try st.copyIn(local, to: name)
+        let back = FileManager.default.temporaryDirectory.appendingPathComponent("selftest-back")
+        try? FileManager.default.removeItem(at: back)
+        try st.copyOut(name, to: back)
+        print("big roundtrip:", (try Data(contentsOf: back)) == (try Data(contentsOf: local)), String(format: "%.1fs", Date().timeIntervalSince(t)))
+        print("head ok:", (try? MOBIFile(data: st.readHead(name, bytes: 65536) ?? Data()))?.metadata(fallbackTitle: "?").title ?? "-")
+        st.delete(name)
+        print("listing Shelf:", st.listFiles(under: "documents/Shelf"))
+    }
+    print("free:", ByteCountFormatter.string(fromByteCount: st.freeSpace ?? 0, countStyle: .file))
 case "fetch":
     let sem = DispatchSemaphore(value: 0)
     Task {
