@@ -16,7 +16,8 @@ public struct DeviceFile: Sendable {
     public let ext: String
     public let title: String
     public let encrypted: Bool
-    public var importable: Bool { ["azw3", "azw", "mobi", "pdf", "txt", "epub"].contains(ext) && !encrypted }
+    /// KFX imports are converted to EPUB; DRM-protected (store-bought) books are never touched.
+    public var importable: Bool { ["azw3", "azw", "mobi", "pdf", "txt", "epub", "kfx"].contains(ext) && !encrypted }
 }
 
 public struct SyncSummary: Sendable {
@@ -79,6 +80,9 @@ public final class KindleSync {
                let f = try? MOBIFile(data: head) {
                 encrypted = f.isEncrypted
                 title = f.metadata(fallbackTitle: title).title
+            } else if ext == "kfx" {
+                encrypted = storage.readHead(path, bytes: 8).map { !KFXContainer.isKFX($0) } ?? true
+                title = TitleCleaner.clean(title, authors: [])
             }
             return DeviceFile(url: url, relPath: path, ext: ext, title: title, encrypted: encrypted)
         }
@@ -121,14 +125,28 @@ public final class KindleSync {
             progress("Copying “\(f.title)” to Mac", Double(i) / Double(max(unmanaged.count, 1)))
             do {
                 let b: Book
-                if let local = storage.localURL(f.relPath) {
+                if f.ext != "kfx", let local = storage.localURL(f.relPath) {
                     b = try files.importFile(local, move: false, onKindle: true)
                 } else {
                     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
                     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                     defer { try? FileManager.default.removeItem(at: dir) }
-                    let tmp = dir.appendingPathComponent((f.relPath as NSString).lastPathComponent)
+                    var tmp = dir.appendingPathComponent((f.relPath as NSString).lastPathComponent)
                     try storage.copyOut(f.relPath, to: tmp)
+                    if f.ext == "kfx" {
+                        let epub = tmp.deletingPathExtension().appendingPathExtension("epub")
+                        let r = try KFXConverter.convert(tmp, to: epub)
+                        let real = TitleCleaner.clean(r.meta.title, authors: r.meta.authors)
+                        // A converted book may already be in the library under its real title.
+                        if known.contains(where: { TitleMatch.matches(libraryTitle: $0.meta.title, deviceTitle: real) }) {
+                            if let b = known.first(where: { TitleMatch.matches(libraryTitle: $0.meta.title, deviceTitle: real)
+                                && manifest.entries[$0.id.uuidString] == nil }) {
+                                manifest.entries[b.id.uuidString] = .init(path: f.relPath, origin: .device, syncedAt: Date())
+                            }
+                            continue
+                        }
+                        tmp = epub
+                    }
                     if let ex = try? MetadataIO.read(tmp, format: BookFormat(url: tmp)!), ex.encrypted { summary.kindleOnly += 1; continue }
                     b = try files.importFile(tmp, move: true, onKindle: true)
                 }

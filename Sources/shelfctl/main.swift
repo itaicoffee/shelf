@@ -75,6 +75,81 @@ case "mtp-ls":
         }
         for o in try dev.children(storage: sid, parent: parent) { print(o.isFolder ? "  📁" : "  📄", o.name, o.isFolder ? "" : "\(o.size)") }
     }
+case "mtp-tree":
+    // Every file on the first MTP Kindle (read-only), with sizes.
+    guard let svc = MTPDevice.interfaceServices().first else { print("no MTP device"); break }
+    let dev = try MTPDevice(service: svc)
+    guard let sid = try dev.storageIDs().first else { break }
+    func walk(_ h: UInt32, _ prefix: String) throws {
+        for o in try dev.children(storage: sid, parent: h) {
+            if o.isFolder { if o.name != "dictionaries" { try walk(o.handle, prefix + o.name + "/") } }
+            else { print(o.size, prefix + o.name) }
+        }
+    }
+    try walk(0xFFFF_FFFF, "")
+case "mtp-get":
+    // Copies one file off the MTP Kindle: mtp-get <device path> <local path>
+    guard let svc = MTPDevice.interfaceServices().first, args.count > 2 else { print("usage: mtp-get <path> <local>"); break }
+    let st = try MTPStorage(device: MTPDevice(service: svc))
+    try st.copyOut(args[1], to: url(args[2]))
+case "kfx-dump":
+    // kfx-dump <file.kfx> [type [id]]
+    let c = try KFXContainer(url: url(args[1]))
+    if args.count == 2 {
+        for (t, ids) in c.order.sorted(by: { $0.key < $1.key }) { print(t, ids.count, ids.prefix(4).joined(separator: " ")) }
+    } else if args.count == 3 {
+        for (id, v) in c.all(args[2]).prefix(3) { print("==", id); print(v.render(depth: 0, limit: 8)) }
+    } else {
+        print(c.fragment(args[2], args[3])?.render(depth: 0, limit: 12) ?? "none")
+    }
+case "kfx-find":
+    // kfx-find <file.kfx> <key>: prints content entries containing key (first 3)
+    let c = try KFXContainer(url: url(args[1]))
+    var n = 0
+    func walk(_ v: Ion) {
+        guard n < 3 else { return }
+        switch v.value {
+        case .structure(let s):
+            if s[args[2]] != nil, s["$159"] != nil, args.count < 4 || s["$159"]?.text == args[3] { n += 1; print(v.render(depth: 0, limit: 4)); return }
+            s.values.forEach(walk)
+        case .list(let l), .sexp(let l): l.forEach(walk)
+        default: break
+        }
+    }
+    for t in ["$259", "$260", "$391"] { for (_, v) in c.all(t) { walk(v) } }
+case "kfx2epub":
+    // kfx2epub <in.kfx> <out.epub>
+    let r = try KFXConverter.convert(url(args[1]), to: url(args[2]))
+    print(r.meta.title, "—", r.meta.authors.joined(separator: ", "), "| skipped images:", r.skippedImages)
+case "kfx-raw":
+    // kfx-raw <file.kfx> <id> <out>
+    let c = try KFXContainer(url: url(args[1]))
+    try c.raw[args[2]]?.write(to: url(args[3]))
+case "kfx-survey":
+    var types: [String: Int] = [:], keys: [String: Int] = [:], styleKeys: [String: Int] = [:], formats: [String: Int] = [:], frags: [String: Int] = [:]
+    for a in args.dropFirst() {
+        let c = try KFXContainer(url: url(a))
+        for t in c.order.keys { frags[t, default: 0] += 1 }
+        func walk(_ v: Ion) {
+            switch v.value {
+            case .structure(let s):
+                if let t = s["$159"]?.text { types[t, default: 0] += 1; for k in s.keys { keys["\(t).\(k)", default: 0] += 1 } }
+                s.values.forEach(walk)
+            case .list(let l), .sexp(let l): l.forEach(walk)
+            default: break
+            }
+        }
+        for (_, v) in c.all("$259") { walk(v) }
+        for (_, v) in c.all("$260") { walk(v) }
+        for (_, v) in c.all("$608") { walk(v) }
+        for (_, v) in c.all("$157") { for (k, x) in v.fields { styleKeys["\(k)=\(x.text ?? (x["$306"]?.text ?? "_"))", default: 0] += 1 } }
+        for (_, v) in c.all("$164") { formats[v["$161"]?.text ?? "?", default: 0] += 1 }
+    }
+    print("FRAGS", frags.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: " "))
+    print("TYPES", types.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: " "))
+    print("KEYS", keys.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: " "))
+    print("STYLE", styleKeys.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: " "))
+    print("FORMATS", formats)
 case "mtp-selftest":
     // Writes, reads back and deletes test files on the first MTP Kindle.
     guard let svc = MTPDevice.interfaceServices().first else { print("no MTP device"); break }

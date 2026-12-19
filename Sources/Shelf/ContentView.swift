@@ -67,7 +67,7 @@ struct ContentView: View {
     }
 
     static let importTypes: [UTType] = [.epub, .pdf, .plainText, .folder]
-        + ["mobi", "azw3", "azw"].compactMap { UTType(filenameExtension: $0) }
+        + ["mobi", "azw3", "azw", "kfx"].compactMap { UTType(filenameExtension: $0) }
 }
 
 // MARK: - Sidebar

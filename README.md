@@ -7,7 +7,7 @@ A tiny, calibre-style e-book manager for macOS. Native Swift/SwiftUI with no dep
 - **Metadata like calibre.** Edit title, authors, series, tags and description in the inspector, or use *Find Metadata & Cover Online* (Open Library, plus Google Books when its quota allows). Edits are **written into the file** (EPUB OPF, PDF info, MOBI/AZW3 EXTH), and the file is renamed to match.
 - **Kindle sync.** Plug in a Kindle (USB-drive models *and* the 2024+ MTP models like the new Paperwhite) and Shelf syncs it automatically:
   - books you add go to the Kindle (`documents/Shelf/`); EPUBs are converted to MOBI by a built-in converter
-  - DRM-free books that are only on the Kindle are copied back to the Mac
+  - DRM-free books that are only on the Kindle are copied back to the Mac — including **Send-to-Kindle documents**, which Amazon stores as KFX: Shelf converts them back to EPUB (text, styles, headings, links, table of contents, cover)
   - metadata edits re-send the book
   - delete a book in Shelf and it's removed from the Kindle; delete it on the Kindle and Shelf stops sending it
   - books already on the Kindle via Send-to-Kindle are recognized by title and not duplicated
@@ -44,7 +44,8 @@ Needs macOS 14+ and Xcode/Swift 6.
 
 ## Limits
 
-- **KFX and DRM-protected books** (Amazon purchases, most Send-to-Kindle copies) are never copied to the Mac. Shelf only recognizes them so it doesn't send duplicates.
+- **DRM-protected books** (Amazon store purchases) are never copied or converted. Shelf only recognizes them so it doesn't send duplicates.
+- KFX images in **JPEG XR** format can't be decoded on macOS and are left out of converted books (JPEG/PNG images and covers are kept). You can also drop a `.kfx` file on the window to convert and add it.
 - Newer Kindles connect over **MTP** instead of appearing as a drive; Shelf talks MTP itself (IOUSBHost, no drivers). These models hide `system/`, so custom cover thumbnails are skipped — the Kindle shows the cover embedded in the book. They're safe to unplug whenever Shelf isn't syncing.
 - The EPUB→MOBI converter keeps text, headings, bold/italic (including from CSS classes), alignment, images, links, the table of contents and the cover. Fancy CSS layouts are flattened.
 - If you edit metadata for a book that originally came *from* the Kindle, the library copy is updated but the Kindle's own file isn't replaced.
@@ -52,9 +53,9 @@ Needs macOS 14+ and Xcode/Swift 6.
 ## Layout
 
 ```
-Sources/ShelfCore   formats + sync engine (Zip, EPUB, MOBI reader/rewriter, MOBIWriter, PDF, KindleSync, MTP, DeviceStorage, MetadataFetcher)
+Sources/ShelfCore   formats + sync engine (Zip, EPUB, MOBI reader/rewriter, MOBIWriter, PDF, KFX + KFXConverter, KindleSync, MTP, DeviceStorage, MetadataFetcher)
 Sources/Shelf       SwiftUI app (LibraryStore, KindleController, views)
-Sources/shelfctl    dev CLI: inspect | convert | scan | fetch | retitle | sync | mtp-ls | mtp-selftest
+Sources/shelfctl    dev CLI: inspect | convert | kfx2epub | kfx-dump | scan | fetch | retitle | sync | mtp-ls | mtp-tree | mtp-selftest
 ```
 
 Dev env vars: `SHELF_LIBRARY=<dir>` uses another library, `SHELF_KINDLE_PATH=<dir>` treats a folder as a Kindle, and `SHELF_NO_KINDLE=1` turns off device detection.

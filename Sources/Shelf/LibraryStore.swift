@@ -165,8 +165,25 @@ final class LibraryStore {
     func importURLs(_ urls: [URL]) {
         enqueue { [self] in
             let files = self.files
-            let found = await Task.detached { urls.flatMap { LibraryFiles.bookFiles(in: $0) } }.value
-            guard !found.isEmpty else { show("No books found — Shelf reads EPUB, PDF, MOBI, AZW3 and TXT.", icon: "questionmark.circle.fill"); return }
+            var failures: [String] = []
+            let found = await Task.detached { () -> [URL] in
+                urls.flatMap { u -> [URL] in
+                    guard u.pathExtension.lowercased() == "kfx" else { return LibraryFiles.bookFiles(in: u) }
+                    // KFX (Kindle) files are converted to EPUB first.
+                    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("shelf-kfx-\(UUID().uuidString)")
+                    let out = dir.appendingPathComponent(u.deletingPathExtension().lastPathComponent + ".epub")
+                    do {
+                        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                        try KFXConverter.convert(u, to: out)
+                        return [out]
+                    } catch {
+                        failures.append("\(u.lastPathComponent): \(error.localizedDescription)")
+                        return []
+                    }
+                }
+            }.value
+            if let f = failures.first, found.isEmpty { show("Couldn’t import — \(f)", icon: "exclamationmark.triangle.fill"); return }
+            guard !found.isEmpty else { show("No books found — Shelf reads EPUB, PDF, MOBI, AZW3, TXT and KFX.", icon: "questionmark.circle.fill"); return }
             let added = await importFiles(found, files: files)
             if added.count > 0 { onChange?() }
             let dupes = found.count - added.count

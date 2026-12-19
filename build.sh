@@ -37,7 +37,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
       <key>LSItemContentTypes</key><array><string>org.idpf.epub-container</string><string>com.adobe.pdf</string></array></dict>
     <dict><key>CFBundleTypeName</key><string>Kindle Book</string><key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Alternate</string>
-      <key>CFBundleTypeExtensions</key><array><string>mobi</string><string>azw3</string><string>azw</string></array></dict>
+      <key>CFBundleTypeExtensions</key><array><string>mobi</string><string>azw3</string><string>azw</string><string>kfx</string></array></dict>
   </array>
 </dict></plist>
 PLIST

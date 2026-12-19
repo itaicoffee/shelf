@@ -146,6 +146,19 @@ public enum TitleCleaner {
             }
             if isAuthor { t = String(t[r.upperBound...]) }
         }
+        // "Moby Dick - Herman Melville" → strip a trailing author segment.
+        if let r = t.range(of: " - ", options: .backwards) {
+            let tail = TitleMatch.normalize(String(t[r.upperBound...])).split(separator: " ")
+            let isAuthor = tail.count <= 4 && authors.contains { a in
+                let last = TitleMatch.normalize(a).split(separator: " ").last.map(String.init) ?? ""
+                return !last.isEmpty && tail.contains(Substring(last))
+            }
+            if isAuthor { t = String(t[..<r.lowerBound]) }
+        }
+        // A subtitle cut off mid-parenthesis by a filename limit: "Title (A Penguin Classics".
+        if let open = t.range(of: " (", options: .backwards), !t[open.upperBound...].contains(")") {
+            t = String(t[..<open.lowerBound])
+        }
         // Trailing "(2011)" or "(2011, Publisher)" years.
         t = t.replacingOccurrences(of: #"\s*\((19|20)\d\d[^)]*\)\s*$"#, with: "", options: .regularExpression)
         t = t.trimmingCharacters(in: .whitespaces)
