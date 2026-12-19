@@ -17,8 +17,11 @@ A tiny, calibre-style e-book manager for macOS. Native Swift/SwiftUI with no dep
 
 ```sh
 brew tap itaicoffee/shelf https://github.com/itaicoffee/shelf
+brew trust itaicoffee/shelf        # Homebrew 7+ asks you to trust third-party taps
 brew install --cask shelf
 ```
+
+Update with `brew upgrade --cask shelf`.
 
 Or grab `Shelf-x.y.z.zip` from [Releases](https://github.com/itaicoffee/shelf/releases) (right-click → Open the first time; it isn't notarized).
 
