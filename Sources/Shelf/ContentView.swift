@@ -76,8 +76,8 @@ struct Sidebar: View {
     @Environment(LibraryStore.self) private var store
 
     var body: some View {
-        @Bindable var store = store
-        List(selection: $store.filter) {
+        // Ignore deselection (clicking empty space) so a row always stays highlighted.
+        List(selection: Binding(get: { store.filter }, set: { if let f = $0 { store.filter = f } })) {
             Section("Library") {
                 row(.all, "books.vertical", store.books.count)
                 row(.recent, "clock", nil)
@@ -123,7 +123,7 @@ struct KindleCard: View {
                     Text(kindle.device?.name ?? "Kindle").font(.system(size: 13, weight: .semibold))
                     Text(kindle.statusLine)
                         .font(.system(size: 11)).foregroundStyle(.secondary)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(2)
                 }
                 Spacer(minLength: 0)
                 if let d = kindle.device, !d.isMTP, !kindle.syncing {
@@ -161,7 +161,7 @@ struct KindleCard: View {
                 }
             } else {
                 Text("Plug in your Kindle with a USB cable — Shelf syncs it automatically.")
-                    .font(.system(size: 11)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 11)).foregroundStyle(.tertiary)
             }
         }
         .padding(12)
