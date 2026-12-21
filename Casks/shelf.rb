@@ -1,6 +1,6 @@
 cask "shelf" do
-  version "1.2.0"
-  sha256 "8d0190254fd9a68f8d9bb36c3688597dab88b9038e263b50d3db89194e04602b"
+  version "1.2.1"
+  sha256 "4754a89718bfe545250c8c6a5653bc8477ae40fb0677fca0c3fb17d5707f0afe"
 
   url "https://github.com/itaicoffee/shelf/releases/download/v#{version}/Shelf-#{version}.zip"
   name "Shelf"
